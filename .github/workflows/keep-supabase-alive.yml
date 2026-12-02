@@ -2,16 +2,30 @@ name: Keep Supabase alive
 
 on:
   schedule:
-    - cron: "0 9 * * 1,4"   # Mondays and Thursdays at 09:00 UTC
-  workflow_dispatch:        # lets you run it manually to test
+    # Mon, Wed, Fri at 09:00 UTC. Frequent enough to avoid the 7-day
+    # inactivity pause even if GitHub delays a run.
+    - cron: "0 9 * * 1,3,5"
+  workflow_dispatch: # lets you run it manually from the Actions tab
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
       - name: Query Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_TABLE: ${{ secrets.SUPABASE_TABLE }}
         run: |
-          curl --fail --silent --show-error \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/${{ secrets.SUPABASE_TABLE }}?select=*&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+          URL="${SUPABASE_URL:-https://sqyinqxbdrphqzbmteed.supabase.co}"
+          ANON_KEY="${SUPABASE_ANON_KEY:-sb_publishable_Cfpox1K-JrNOSNHrsnE6bw_wbrkCJvm}"
+          TABLE="${SUPABASE_TABLE:-artworks}"
+
+          echo "Pinging Supabase table '$TABLE' at '$URL'..."
+          RESPONSE=$(curl --fail-with-body --silent --show-error \
+            "$URL/rest/v1/$TABLE?select=id&limit=1" \
+            -H "apikey: $ANON_KEY" \
+            -H "Authorization: Bearer $ANON_KEY")
+
+          echo "Supabase responded successfully:"
+          echo "$RESPONSE"
